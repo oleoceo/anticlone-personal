@@ -4,7 +4,9 @@
 
 - O Core envia candidatos convencionais em HTTPS. O Admin exibe os sinais da URL oficial, incluindo elementos com destino indisponível.
 - A substituição continua vinculada à observação e à aprovação explícita por cópia. O inventário oficial é informativo.
-- Migração 081 aditiva e grants limitados à nova tabela. A credencial de bootstrap do banco DEV foi recusada e a aplicação requer o titular da migração.
+- BLOCKED no DEV. O corte 078–080 revogou a senha de bootstrap. A 081 está pendente, com guarda 080 ativa e logins restritos preservados.
+- [Atualização do PostgreSQL DEV](docs/ATUALIZACAO-POSTGRES-DEV.md) valida a instância e o titular e aplica 081 e grants em uma transação. Ativação da custódia operacional depende de leoceo.
+- PostgreSQL 16 confirmou pré-checagem, ACLs e rollback. A suíte focal passou 4/4 após corrigir a asserção de inventário da CI. Revisão independente `/root/revisao_migracao_dev` no delta funcional `4a500c65`.
 - A homologação pública da FlowMembers requer acesso ao navegador da sessão Admin DEV autenticada. O backup público permanece preservado.
 
 ## F03/F08 — contrato de instalação manual DEV

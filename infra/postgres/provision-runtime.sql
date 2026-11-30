@@ -28,6 +28,7 @@ GRANT anticlone_maintenance TO anticlone_maintenance_login;
 GRANT anticlone_notification_worker TO anticlone_worker_login;
 
 \ir runtime-grants.sql
+\ir official-cta-inventory-grants.sql
 \ir notification-worker-grants.sql
 COMMIT;
 -- Set individual passwords out of band before switching service references.

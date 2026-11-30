@@ -26,7 +26,11 @@ export async function restrictedRuntimeRoles(owner: Pool, schema: string, databa
       await client.query(`CREATE ROLE ${url.username} LOGIN PASSWORD '${url.password}' NOSUPERUSER NOCREATEDB NOCREATEROLE;
         GRANT ${groups[service]} TO ${url.username}`);
     }
-    const sql=(await readFile('infra/postgres/runtime-grants.sql','utf8'))
+    const grantFiles=[
+      'infra/postgres/runtime-grants.sql',
+      'infra/postgres/official-cta-inventory-grants.sql',
+    ];
+    const sql=(await Promise.all(grantFiles.map(file=>readFile(file,'utf8')))).join('\n')
       .replaceAll('anticlone_admin',groupRoles.admin).replaceAll('anticlone_gateway',groupRoles.gateway)
       .replaceAll('anticlone_maintenance',groupRoles.maintenance);
     await client.query(sql);
