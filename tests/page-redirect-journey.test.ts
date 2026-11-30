@@ -350,7 +350,12 @@ test('authenticated copy rules, native CTA restoration, 150 ms browser navigatio
     assert.equal((await db.query("SELECT count(*)::int n FROM administrative_change_audit WHERE relation_name='page_redirect_rules'")).rows[0].n,7);
     assert.ok(processes[0].pid && processes[0].exitCode===null,'edited destination was applied without restarting the gateway');
 
-    await until(async()=> (await db.query(`SELECT 1 FROM copy_cta_inventory WHERE page_id=$1 AND copy_pathname='/' AND jsonb_array_length(points)=2`,[pageId])).rowCount===1,
+    const journeyPoints=JSON.stringify([
+      {surface:'checkout',marker:'checkout-main',compatible:true},
+      {surface:'',marker:'whatsapp-cta',compatible:true},
+    ]);
+    await until(async()=> (await db.query(`SELECT 1 FROM copy_cta_inventory
+      WHERE page_id=$1 AND copy_origin=$2 AND copy_pathname='/' AND points @> $3::jsonb`,[pageId,copy,journeyPoints])).rowCount===1,
       'static and dynamic CTA inventory');
     advertisedContract='4';
     await panel.goto(projectPath+'/incidentes/'+incident.id+'/substituir-cta?lp='+pageId);
