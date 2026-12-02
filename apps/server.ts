@@ -7,7 +7,7 @@ import { observedSessionGateway } from './observed-session-gateway.js';
 import { withAttribution } from './attribution.js';
 import { authorizedHosts, collectInfrastructure, realResolver } from './infrastructure-dns.js';
 import http from 'node:http';
-import {npmListenAddress,npmServer} from './npm-transport.js';
+import {mtlsListenAddress,mtlsServer,transportSetting,usesMtls} from './mtls-transport.js';
 import { randomUUID } from 'node:crypto';
 import { operationallyEligible } from './operational-eligibility.js';
 import { projectMaintenance } from './project-maintenance.js';
@@ -36,11 +36,11 @@ import { legacyOperationallyEligible } from './operational-eligibility.js';
 const boundary = gatewayBoundary(process.env);
 const connectionString = process.env.DATABASE_URL, project = process.env.PROJECT_ID;
 const smtpPort = Number(process.env.SMTP_PORT), port = Number(process.env.PORT ?? 3000);
-const npmTransport = process.env.GATEWAY_TRANSPORT === 'NPM_MTLS';
-const listenAddress = npmTransport ? npmListenAddress(process.env) : '127.0.0.1';
+const mtlsTransport = usesMtls(process.env);
+const listenAddress = mtlsTransport ? mtlsListenAddress(process.env) : '127.0.0.1';
 const maintenanceOff = process.env.GATEWAY_BACKGROUND_MAINTENANCE === 'off';
 if (process.env.GATEWAY_BACKGROUND_MAINTENANCE !== undefined &&
-    (!maintenanceOff || !npmTransport || process.env.GATEWAY_MODE !== 'OPERATIONAL' || !process.env.NPM_LISTEN_ADDRESS)) {
+    (!maintenanceOff || !mtlsTransport || process.env.GATEWAY_MODE !== 'OPERATIONAL' || !transportSetting(process.env,'LISTEN_ADDRESS'))) {
   throw Error('invalid gateway maintenance configuration');
 }
 const notificationsOff = process.env.GATEWAY_NOTIFICATION_DELIVERY === 'off';
@@ -205,7 +205,7 @@ const handler: http.RequestListener = (req, res) => {
   }
   if (req.method === 'GET' && (req.url === '/canary/html.gif' || req.url === '/canary/css.gif')) {
     if (Date.now() - windowStart >= 60_000) { windowStart = Date.now(); count = 0; }
-    if (++count > 60 && !['HTTPS_PROXY','NPM_MTLS'].includes(process.env.GATEWAY_TRANSPORT??'')) { void withLegacyEligibility(lostDegradationClaim).catch(()=>{}); res.writeHead(429).end(); return; }
+    if (++count > 60 && !mtlsTransport && process.env.GATEWAY_TRANSPORT !== 'HTTPS_PROXY') { void withLegacyEligibility(lostDegradationClaim).catch(()=>{}); res.writeHead(429).end(); return; }
     const source = req.url === '/canary/html.gif' ? 'html_canary' : 'css_canary';
     void withLegacyEligibility(async () => {
       await observeCanary(pool, activeProject, req.headers.referer, source);
@@ -237,10 +237,10 @@ const handler: http.RequestListener = (req, res) => {
     try { origin = configuredOrigin(req.headers.origin ?? ''); } catch { res.writeHead(400).end(); return; }
     if (refresh) {
       if (Date.now() - refreshWindowStart >= 60_000) { refreshWindowStart = Date.now(); refreshCount = 0; }
-      if (++refreshCount > 60 && !['HTTPS_PROXY','NPM_MTLS'].includes(process.env.GATEWAY_TRANSPORT??'')) { res.writeHead(429).end(); return; }
+      if (++refreshCount > 60 && !mtlsTransport && process.env.GATEWAY_TRANSPORT !== 'HTTPS_PROXY') { res.writeHead(429).end(); return; }
     } else {
       if (Date.now() - decisionWindowStart >= 60_000) { decisionWindowStart = Date.now(); decisionCount = 0; }
-      if (++decisionCount > 60 && !['HTTPS_PROXY','NPM_MTLS'].includes(process.env.GATEWAY_TRANSPORT??'')) { res.writeHead(429).end(); return; }
+      if (++decisionCount > 60 && !mtlsTransport && process.env.GATEWAY_TRANSPORT !== 'HTTPS_PROXY') { res.writeHead(429).end(); return; }
     }
     if (!/^text\/plain(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) { res.writeHead(415).end(); return; }
     let body = ''; let rejected = false; let bodyBytes = 0;
@@ -278,7 +278,7 @@ const handler: http.RequestListener = (req, res) => {
   }
   if (req.method !== 'POST' || req.url !== '/observe' && req.url !== '/observe/fallback') { res.writeHead(404).end(); return; }
   if (Date.now() - windowStart >= 60_000) { windowStart = Date.now(); count = 0; }
-  if (++count > 60 && !['HTTPS_PROXY','NPM_MTLS'].includes(process.env.GATEWAY_TRANSPORT??'')) { void withLegacyEligibility(lostDegradationClaim).catch(()=>{}); res.writeHead(429).end(); return; }
+  if (++count > 60 && !mtlsTransport && process.env.GATEWAY_TRANSPORT !== 'HTTPS_PROXY') { void withLegacyEligibility(lostDegradationClaim).catch(()=>{}); res.writeHead(429).end(); return; }
   if (!/^text\/plain(?:\s*;|$)/i.test(req.headers['content-type'] ?? '')) { res.writeHead(415).end(); return; }
   let length = 0; const chunks: Buffer[] = []; let rejected = false;
   req.on('data', (chunk: Buffer) => {
@@ -326,7 +326,7 @@ const handler: http.RequestListener = (req, res) => {
     });
   });
 };
-const server = npmTransport ? npmServer(process.env,handler) : http.createServer(handler);
+const server = mtlsTransport ? mtlsServer(process.env,handler) : http.createServer(handler);
 server.requestTimeout = 5000; server.headersTimeout = 6000;
 server.maxHeadersCount = 40;
 server.setTimeout(10_000, socket => socket.destroy());
