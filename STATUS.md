@@ -319,3 +319,9 @@
 - Cadastro de oferta e primeira página passam a aceitar domínio sem esquema com HTTPS implícito.
 - A intervenção do titular em `scripts/verificar-personal.py` confere a 077 na conexão do Admin e persiste a flag no env privado.
 - A confirmação de publicação com os dados do Personal e a comparação dos serviços privados dependem da execução pelo titular.
+
+### Dev — contrato de ingresso mTLS v1
+- PROXY_MTLS separa SNI privado, hosts públicos e papéis autenticados de proxy/monitor. NPM_MTLS permanece disponível.
+- Contrato, inventário somente leitura e aceite Hermes/Personal em docs/DEV-INGRESS-MTLS.md.
+- Revisão independente da worktree sobre 370d65a conferiu 67 caminhos positivos e oito negativos. Aplicados ajustes de validação DNS e verificação de certificado nos testes.
+- Validação de borda real e titularidade de snippets externos pendentes. Nenhuma alteração operacional.
